@@ -65,17 +65,15 @@ test("admin deletion targets only the selected RSVP and propagates permission fa
   assert.deepEqual(deleted, ["rsvpSubmissions/selected-response"]);
 });
 
-test("the rendered form contains only name, attendance, confirmation, and submit", () => {
-  const { RsvpForm } = loadModule("src/features/rsvp/components/rsvp-form.tsx", {
-    "@/features/rsvp/schemas/rsvp-schema": schemaModule,
-    "@/features/rsvp/repositories/rsvp-repository": { createRsvpSubmission: async () => "test-id" },
+test("RSVP section renders the closure announcement without a form", () => {
+  const { RsvpSection } = loadModule("src/components/sections/rsvp-section.tsx", {
+    "@/components/shared/section-container": loadModule("src/components/shared/section-container.tsx"),
+    "@/components/shared/section-heading": loadModule("src/components/shared/section-heading.tsx"),
   });
-  const html = renderToStaticMarkup(createElement(RsvpForm));
-  assert.deepEqual([...html.matchAll(/<input[^>]*name="([^"]+)"/g)].map(match => match[1]), [
-    "fullName", "attendance", "attendance", "agreementAccepted",
-  ]);
-  assert.match(html, /Submit RSVP/);
-  assert.doesNotMatch(html, /<textarea|<select/);
+  const html = renderToStaticMarkup(createElement(RsvpSection));
+  assert.match(html, /RSVP CLOSED/);
+  assert.match(html, /Our wedding day has passed/);
+  assert.doesNotMatch(html, /<form|<input|<button|deadline/);
 });
 
 test("minimal responses validate for either attendance choice; invalid responses fail", () => {
@@ -98,45 +96,14 @@ test("minimal responses validate for either attendance choice; invalid responses
   }
 });
 
-test("database writes contain only the simplified data and derived guest count", async () => {
-  const writes = [];
-  const timestamp = { serverTimestamp: true };
+test("the RSVP repository always rejects submissions without contacting Firebase", async () => {
   const { createRsvpSubmission } = loadModule("src/features/rsvp/repositories/rsvp-repository.ts", {
-    "@/features/rsvp/schemas/rsvp-schema": schemaModule,
-    "@/infrastructure/firebase/firestore-client": { getFirestoreDatabase: () => ({}) },
-    "@/infrastructure/firebase/firestore-collections": {
-      firestoreCollections: { rsvpSubmissions: "rsvpSubmissions" },
-    },
-    "firebase/firestore": {
-      collection: (_database, name) => name,
-      serverTimestamp: () => timestamp,
-      addDoc: async (collection, data) => {
-        writes.push({ collection, data });
-        return { id: "test-id" };
-      },
-    },
+    "@/infrastructure/firebase/firestore-client": { getFirestoreDatabase: () => assert.fail("Firebase must not be accessed") },
+    "firebase/firestore": { addDoc: () => assert.fail("RSVP must not be written") },
   });
   for (const attendance of ["attending", "declined"]) {
-    assert.equal(await createRsvpSubmission({
-      ...validResponse, attendance, fullName: "  Juan   Dela Cruz  ",
-      email: "old@example.com", phone: "123", guestCount: 8,
-      guestNames: "Another Guest", message: "Old message",
-    }), "test-id");
-    const { collection, data } = writes.at(-1);
-    assert.equal(collection, "rsvpSubmissions");
-    assert.deepEqual(Object.keys(data).sort(), [
-      "fullName", "normalizedFullName", "attendance", "guestCount",
-      "agreementAccepted", "createdAt", "updatedAt",
-    ].sort());
-    assert.equal(data.fullName, "Juan   Dela Cruz");
-    assert.equal(data.normalizedFullName, "juan dela cruz");
-    assert.equal(data.guestCount, attendance === "attending" ? 1 : 0);
-    assert.equal(data.agreementAccepted, true);
-    assert.equal(data.createdAt, timestamp);
-    assert.equal(data.updatedAt, timestamp);
+    await assert.rejects(createRsvpSubmission({ ...validResponse, attendance }), /RSVP is closed/);
   }
-  await assert.rejects(createRsvpSubmission({ ...validResponse, agreementAccepted: false }));
-  assert.equal(writes.length, 2);
 });
 
 test("admin reads new documents and preserves historical guest details", async () => {
@@ -163,7 +130,126 @@ test("admin reads new documents and preserves historical guest details", async (
   assert.equal(result[0].message, "");
   assert.equal(result[1].guestCount, 0);
   assert.equal(result[1].attendance, "declined");
+  assert.equal(result[1].recordedAttendance, "declined");
   assert.equal(result[2].guestCount, 3);
   assert.deepEqual(result[2].guestNames, ["Guest Two", "Guest Three"]);
   assert.equal(result[2].email, "old@example.com");
+});
+
+const nameUtils = loadModule("src/features/guests/utils/guest-names.ts");
+const candidateUtils = loadModule("src/features/admin/utils/confirmed-guest-names.ts", {
+  "@/features/guests/utils/guest-names": nameUtils,
+});
+
+function response(fullName, recordedAttendance, guestNames = []) {
+  return { fullName, recordedAttendance, guestNames, email: "private@example.com", message: "Private message" };
+}
+
+test("confirmed candidates deduplicate names, honor latest responses, exclude declines, and include legacy guests", () => {
+  const candidates = candidateUtils.getConfirmedGuestNames([
+    response("Declined Guest", "declined"),
+    response("Zoe  Santos", "attending", ["Alice Reyes", "", "Declined Guest"]),
+    response("  zoe santos  ", "attending", ["Old Guest"]),
+    response("declined guest", "attending"),
+    response("Alice Reyes", "attending"),
+    response("Unknown status", null),
+    response("Rejected Party", "declined", ["Party Guest"]),
+  ]);
+  assert.deepEqual(candidates, ["Alice Reyes", "Zoe Santos"]);
+});
+
+test("public guest repository reads only the names-only roster and validates its shape", async () => {
+  const database = {};
+  let data = { basis: "confirmed", names: ["Zoe Santos", "Alice Reyes", "alice reyes"] };
+  const reads = [];
+  const publicRepository = loadModule("src/features/guests/repositories/public-guests-repository.ts", {
+    "@/features/guests/utils/guest-names": nameUtils,
+    "@/infrastructure/firebase/firestore-client": { getFirestoreDatabase: () => database },
+    "@/infrastructure/firebase/firestore-collections": { firestoreCollections: { publicWeddingGuests: "publicWeddingGuests" } },
+    "firebase/firestore": {
+      doc: (db, collection, id) => {
+        assert.equal(db, database);
+        return `${collection}/${id}`;
+      },
+      getDocFromServer: async (reference) => {
+        reads.push(reference);
+        return { exists: () => data !== null, data: () => data };
+      },
+    },
+  });
+  assert.deepEqual(await publicRepository.getPublicGuestList(), { basis: "confirmed", names: ["Alice Reyes", "Zoe Santos"] });
+  data = null;
+  assert.equal(await publicRepository.getPublicGuestList(), null);
+  data = { basis: "confirmed", names: ["Alice Reyes"], email: "private@example.com" };
+  await assert.rejects(publicRepository.getPublicGuestList(), /Invalid public guest list/);
+  assert.deepEqual(reads, Array(3).fill("publicWeddingGuests/roster"));
+});
+
+test("publishing writes only approved eligible names and refuses stale or declined selections", async () => {
+  const publicRepository = loadModule("src/features/guests/repositories/public-guests-repository.ts", {
+    "@/features/guests/utils/guest-names": nameUtils,
+    "@/infrastructure/firebase/firestore-client": { getFirestoreDatabase: () => ({}) },
+    "@/infrastructure/firebase/firestore-collections": { firestoreCollections: { publicWeddingGuests: "publicWeddingGuests" } },
+    "firebase/firestore": { doc: () => ({ firestore: {} }) },
+  });
+  let current = null;
+  const writes = [];
+  const { publishGuestList } = loadModule("src/features/admin/repositories/admin-guests-repository.ts", {
+    "@/features/admin/repositories/admin-rsvp-repository": { getRsvpSubmissions: async (fromServer) => {
+      assert.equal(fromServer, true);
+      return [response("Alice Reyes", "attending"), response("Zoe Santos", "attending"), response("Declined Guest", "declined")];
+    } },
+    "@/features/admin/utils/confirmed-guest-names": candidateUtils,
+    "@/features/guests/repositories/public-guests-repository": publicRepository,
+    "@/features/guests/utils/guest-names": nameUtils,
+    "firebase/firestore": { runTransaction: async (_db, run) => run({
+      get: async () => ({ exists: () => current !== null, data: () => current }),
+      set: (_ref, projection) => { writes.push(projection); current = projection; },
+    }) },
+  });
+  const approved = { basis: "confirmed", names: ["Zoe Santos"] };
+  assert.deepEqual(await publishGuestList(approved, null), approved);
+  assert.deepEqual(writes, [approved]);
+  await assert.rejects(publishGuestList({ basis: "confirmed", names: ["Declined Guest"] }, approved), /RSVP list has changed/);
+  await assert.rejects(publishGuestList({ basis: "confirmed", names: ["Alice Reyes"] }, null), /published guest list has changed/);
+  const attended = { basis: "attended", names: ["Alice Reyes"] };
+  assert.deepEqual(await publishGuestList(attended, approved), attended);
+  assert.deepEqual(await publishGuestList({ basis: "confirmed", names: [] }, attended), { basis: "confirmed", names: [] });
+  assert.equal(writes.length, 3);
+});
+
+test("guest section shows all names, the appropriate count and label, and each fallback state", () => {
+  const sectionContainer = loadModule("src/components/shared/section-container.tsx");
+  const sectionHeading = loadModule("src/components/shared/section-heading.tsx");
+  function render(state) {
+    const { WeddingGuestsSection } = loadModule("src/components/sections/wedding-guests-section.tsx", {
+      react: { useEffect: () => {}, useState: () => [state] },
+      "framer-motion": { useReducedMotion: () => true, motion: {
+        div: ({ children, className }) => createElement("div", { className }, children),
+      } },
+      "@/components/shared/section-container": sectionContainer,
+      "@/components/shared/section-heading": sectionHeading,
+      "@/features/guests/repositories/public-guests-repository": { getPublicGuestList: () => assert.fail("No live database access") },
+    });
+    return renderToStaticMarkup(createElement(WeddingGuestsSection));
+  }
+  const names = ["Alice Reyes", "Benedict Long-Surname Example", "Zoe Santos"];
+  const confirmed = render({ status: "ready", list: { basis: "confirmed", names } });
+  assert.match(confirmed, /3 Confirmed Guests/);
+  assert.match(confirmed, /id="guests"/);
+  assert.match(confirmed, /grid-cols-1/);
+  assert.match(confirmed, /min-\[380px\]:grid-cols-2/);
+  assert.match(confirmed, /wrap-break-word/);
+  assert.deepEqual([...confirmed.matchAll(/<li[^>]*>([^<]+)<\/li>/g)].map((match) => match[1]), names);
+  assert.doesNotMatch(confirmed, /<button/);
+  assert.match(render({ status: "ready", list: { basis: "attended", names: ["Alice Reyes"] } }), /1 Guest<\/p>/);
+  assert.match(render({ status: "ready", list: null }), /awaiting publication/);
+  assert.match(render({ status: "ready", list: { basis: "confirmed", names: [] } }), /awaiting publication/);
+  assert.match(render({ status: "loading" }), /Loading our guest list/);
+  assert.match(render({ status: "error" }), /temporarily unavailable/);
+});
+
+test("both navigation menus omit the removed guest and RSVP anchors", () => {
+  const { navigationItems } = loadModule("src/config/navigation.config.ts");
+  assert.ok(navigationItems.every((item) => item.href !== "#guests" && item.href !== "#rsvp"));
 });

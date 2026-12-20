@@ -28,6 +28,7 @@ import {
 import type {
   RsvpSubmission,
 } from "@/features/admin/types/rsvp-submission";
+import { GuestListPublication } from "@/features/admin/components/guest-list-publication";
 
 interface AdminDashboardProps {
   onLogout: () => void;
@@ -513,6 +514,10 @@ export function AdminDashboard({
             }
           />
         </div>
+
+        {!isLoading && (
+          <GuestListPublication submissions={submissions} disabled={deletingId !== null || error !== null} />
+        )}
 
         {/* Filter buttons */}
         <div

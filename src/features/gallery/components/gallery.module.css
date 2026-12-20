@@ -1,0 +1,301 @@
+.page {
+  padding-top: 4rem;
+  background: var(--color-warm-white);
+}
+
+.hero {
+  position: relative;
+  display: grid;
+  min-height: clamp(28rem, 64svh, 44rem);
+  place-items: center;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--color-charcoal);
+  color: white;
+  text-align: center;
+}
+
+.heroImage {
+  object-fit: cover;
+  object-position: center 42%;
+  filter: grayscale(1);
+  z-index: -2;
+}
+
+.hero::after {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: rgb(18 20 17 / 43%);
+  content: "";
+}
+
+.heroContent {
+  padding: 2rem 1rem;
+  transform: translateY(clamp(0.75rem, 3svh, 2rem));
+  animation: appear 850ms ease-out both;
+}
+
+.heroDate {
+  margin-bottom: 0.65rem;
+  font-family: var(--font-script), cursive;
+  font-size: clamp(2rem, 3.5vw, 3rem);
+  line-height: 1.1;
+}
+
+.heroTitle {
+  font-family: var(--font-serif), Georgia, serif;
+  font-size: clamp(3.6rem, 7.6vw, 7rem);
+  font-weight: 400;
+  line-height: 0.97;
+  text-wrap: balance;
+}
+
+.heroSubtitle {
+  display: block;
+  margin-top: 0.35em;
+  font-size: 0.52em;
+  letter-spacing: 0.025em;
+}
+
+.details {
+  display: grid;
+  max-width: 75rem;
+  margin-inline: auto;
+  padding: 4rem 2rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 2.5rem;
+  text-align: center;
+}
+
+.detailTitle {
+  margin-bottom: 0.65rem;
+  color: var(--color-dark-olive);
+  font-family: var(--font-serif), Georgia, serif;
+  font-size: clamp(1.45rem, 2.2vw, 1.85rem);
+  font-weight: 500;
+  letter-spacing: 0.045em;
+  line-height: 1.1;
+}
+
+.detailValue {
+  font-size: 0.95rem;
+  line-height: 1.65;
+}
+
+.album {
+  max-width: 90rem;
+  margin-inline: auto;
+  padding-inline: clamp(0.5rem, 2vw, 1.5rem);
+  padding-bottom: clamp(1.5rem, 3vw, 3rem);
+}
+
+.masonry {
+  --photo-gap: 0.5rem;
+
+  display: grid;
+  grid-template-columns: var(--album-columns);
+  gap: var(--photo-gap);
+  align-items: start;
+}
+
+.masonryColumn {
+  min-width: 0;
+}
+
+.photograph {
+  position: relative;
+  display: block;
+  width: 100%;
+  margin-bottom: var(--photo-gap);
+  break-inside: avoid;
+  overflow: hidden;
+  background: #e9e5dc;
+  cursor: zoom-in;
+}
+
+.photograph:focus-visible {
+  outline-offset: -3px;
+}
+
+.albumImage {
+  object-fit: contain;
+  transition: transform 400ms ease-out;
+}
+
+.imageFallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  padding: 0.75rem;
+  color: inherit;
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: max(0.75rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
+  border: 0;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: #191b18;
+  color: white;
+}
+
+.lightbox[open] {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr) 3.5rem;
+  grid-template-rows: 3rem minmax(0, 1fr) 3rem;
+  align-items: center;
+  animation: appear 200ms ease-out both;
+}
+
+.lightbox::backdrop {
+  background: #191b18;
+}
+
+.lightboxControl {
+  display: grid;
+  width: 3rem;
+  height: 3rem;
+  place-items: center;
+  justify-self: center;
+  color: white;
+  transition: color 180ms ease;
+}
+
+.lightboxControl:hover {
+  color: var(--color-soft-gold);
+}
+
+.lightboxControl:disabled {
+  visibility: hidden;
+}
+
+.closeControl {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.previousControl {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.nextControl {
+  grid-column: 3;
+  grid-row: 2;
+}
+
+.lightboxStage {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: stretch;
+  position: relative;
+  min-height: 0;
+  touch-action: pan-y pinch-zoom;
+}
+
+.lightboxPhoto {
+  position: absolute;
+  inset: 0;
+  animation: appear 220ms ease-out both;
+}
+
+.containedImage {
+  object-fit: contain;
+}
+
+.photoCount {
+  grid-column: 2;
+  grid-row: 3;
+  color: rgb(255 255 255 / 75%);
+  font-size: 0.85rem;
+  letter-spacing: 0.12em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes appear {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .photograph:hover .albumImage {
+    transform: scale(1.025);
+  }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .photograph {
+      animation: photoReveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 25%;
+    }
+
+    @keyframes photoReveal {
+      from { opacity: 0.65; }
+      to { opacity: 1; }
+    }
+  }
+}
+
+@media (max-width: 1023px) {
+  .masonry {
+    display: block;
+    column-count: 2;
+    column-gap: var(--photo-gap);
+  }
+
+  .masonryColumn {
+    display: contents;
+  }
+}
+
+@media (max-width: 639px) {
+  .hero {
+    min-height: clamp(25rem, 59svh, 34rem);
+  }
+
+  .heroImage {
+    object-position: 52% center;
+  }
+
+  .details {
+    grid-template-columns: 1fr;
+    gap: 1.7rem;
+    padding: 2.5rem 1.25rem;
+  }
+
+  .detailTitle {
+    margin-bottom: 0.35rem;
+  }
+
+  .masonry {
+    --photo-gap: 0.3rem;
+  }
+
+  .lightbox[open] {
+    grid-template-columns: 3rem minmax(0, 1fr) 3rem;
+  }
+
+  .lightboxStage {
+    grid-column: 1 / -1;
+  }
+
+  .previousControl,
+  .nextControl {
+    grid-row: 3;
+  }
+}

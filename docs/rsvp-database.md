@@ -1,90 +1,103 @@
-# Simplified RSVP and Firestore setup
+# Closed RSVP and public wedding guest list
 
-The form collects Full Name, attendance, and the required confirmation checkbox.
-Each person should submit their own response. An accepted response counts as one
-guest; a declined response counts as zero.
+The wedding RSVP repository rejects all new submissions. The public form and
+RSVP deadline have been removed. Existing `rsvpSubmissions` documents remain
+in place, and the dashboard still supports viewing, refreshing, filtering,
+printing, and deleting individual responses with authorized access.
 
-## Stored documents
+## Public guest list
 
-Continue using the existing `rsvpSubmissions` collection. New documents contain:
+The original RSVP attendance field represents an RSVP decision (`attending`
+or `declined`). There is no check-in or actual-attendance field in the existing
+model. The dashboard defaults to confirmed RSVPs. If the administrator has
+verified actual attendance records, they can choose Verified actual attendees
+and select the names of guests who were present and approved for publication.
+
+The publication panel derives eligible names from the same RSVP records used by
+the dashboard, including named additional guests in legacy records. Blank names
+and unnamed plus-ones are omitted. Repeated names are deduplicated using a
+case-insensitive, whitespace-normalized match. The newest RSVP for a primary
+guest takes precedence, and an explicit decline excludes that guest, including
+when listed as an additional guest elsewhere.
+
+The public page reads only the single document `publicWeddingGuests/roster`.
+This document contains exactly two fields:
 
 | Field | Type | Value |
 | --- | --- | --- |
-| `fullName` | string | Trimmed name, 2–120 characters |
-| `normalizedFullName` | string | Lowercase name with collapsed spaces |
-| `attendance` | string | `attending` or `declined` |
-| `guestCount` | integer | Automatically `1` for attending or `0` for declined |
-| `agreementAccepted` | boolean | Must be `true` |
-| `createdAt` | timestamp | Firestore server timestamp |
-| `updatedAt` | timestamp | Firestore server timestamp |
+| `basis` | string | `confirmed` or `attended` |
+| `names` | array of strings | Names explicitly approved for publication |
 
-Email, phone, guest names, and message are no longer written. You do not need to
-create columns or manually add these fields: Firestore is schemaless.
-Do not delete existing responses. The admin table displays the seven current
-fields plus the Delete action. Older guest counts and additional guest names
-remain supported for totals and the printable attendee list. Timestamps in the
-table use Philippine time (Asia/Manila).
+Publication replaces this document atomically. The dashboard checks the selected
+names against fresh private records and checks for concurrent publication changes.
+The public guest count is the number of unique published names. Every published
+name is shown in alphabetical order. An absent or empty roster has an empty state.
 
-## Update the live rules
+## Update the live Firestore rules before deploying
 
-The project's live rules are not included in this repository and have not been
-changed. In **Firebase Console → Firestore Database → Rules**, locate the
-`match /rsvpSubmissions/{...}` block.
+The live rules and the existing admin authorization predicate are not committed
+in this repository. Make these targeted edits to the current rule set in
+Firebase Console → Firestore Database → Rules. Preserve the existing admin
+identity checks and rules for all unrelated collections.
 
-Update its create validation to accept the fields above instead of requiring
-email, phone, additional guests, or message. For a public RSVP form, this is a
-create-only validation clause you can use inside that existing collection block:
+1. In the existing `match /rsvpSubmissions/{submissionId}` block, remove the
+   public create grant and set `allow create: if false;`. Preserve the existing
+   admin-only read, update, and delete grants. If a broader `allow write` grants
+   admin access, split it into the existing authorized update/delete grants.
+   Review overlapping wildcard matches and remove any grant of RSVP creation
+   or unauthorized RSVP reads. A false condition cannot override another allow.
+2. Add the following match inside `match /databases/{database}/documents`.
+   Replace `isAdmin()` with the exact existing authorized administrator predicate
+   (or use the existing helper if it is already named `isAdmin`).
 
 ```text
-allow create: if
-  request.resource.data.keys().hasAll([
-    'fullName', 'normalizedFullName', 'attendance', 'guestCount',
-    'agreementAccepted', 'createdAt', 'updatedAt'
-  ]) &&
-  request.resource.data.keys().hasOnly([
-    'fullName', 'normalizedFullName', 'attendance', 'guestCount',
-    'agreementAccepted', 'createdAt', 'updatedAt'
-  ]) &&
-  request.resource.data.fullName is string &&
-  request.resource.data.fullName.size() >= 2 &&
-  request.resource.data.fullName.size() <= 120 &&
-  request.resource.data.fullName.matches('.*[^\\s].*') &&
-  request.resource.data.normalizedFullName is string &&
-  request.resource.data.normalizedFullName.size() >= 2 &&
-  request.resource.data.normalizedFullName.size() <= 120 &&
-  request.resource.data.attendance in ['attending', 'declined'] &&
-  request.resource.data.guestCount is int &&
-  request.resource.data.guestCount ==
-    (request.resource.data.attendance == 'attending' ? 1 : 0) &&
-  request.resource.data.agreementAccepted == true &&
-  request.resource.data.createdAt == request.time &&
-  request.resource.data.updatedAt == request.time;
+match /publicWeddingGuests/roster {
+  allow get: if true;
+  allow create, update: if isAdmin() &&
+    request.resource.data.keys().hasAll(['basis', 'names']) &&
+    request.resource.data.keys().hasOnly(['basis', 'names']) &&
+    request.resource.data.basis in ['confirmed', 'attended'] &&
+    request.resource.data.names is list;
+}
 ```
 
-Keep your existing admin-only read/update/delete permissions and any additional
-access restrictions. If your current create rule also checks authentication or
-another access condition, retain that condition alongside this field validation.
-Replace the old create validation; do not merely add another rule alongside a
-broader `allow write` condition, since any matching allow grants access.
+The public grant is for this one document only. There is no public collection
+query or write grant. Firestore rules validate the top-level document shape.
+The authorized publisher constructs the array exclusively from selected eligible
+names, with no private RSVP fields. Firestore reads expose an entire document,
+which is why the projection is stored separately from the private collection.
 
-Publish the updated rules together with the updated website. An old cached form
-sending removed fields will be rejected by the strict field list above and needs
-to be refreshed. No collection migration or new index is required for the current
-admin query, which still orders documents by `createdAt`.
+Ensure overlapping rules do not grant wider access, including to the projection.
+Use the Firebase Rules Playground or Emulator Suite to verify:
 
-## Verify after publishing
+- Anonymous and ordinary authenticated users cannot read, list, create, update,
+  or delete `rsvpSubmissions` documents.
+- The existing authorized administrator can still read, update, and delete
+  historical RSVP records, but cannot create new ones via the web client.
+- Anonymous users can get `publicWeddingGuests/roster` but cannot list the
+  collection, write the roster, or read private RSVP records.
+- The authorized administrator can write a valid roster. Attempts to write
+  additional fields (email, phone, message, RSVP IDs, etc.) are denied.
 
-Local regression checks: `node --test tests/rsvp.test.mjs`. These use a mocked
-database and do not submit real responses or validate your deployed rules.
+Publish these rule changes before deploying the site. No historical RSVP data
+migration, deletion, new index, or public RSVP read permission is needed.
 
-1. Submit an attending response with a full name and checked confirmation.
-2. Confirm the new Firestore document has the seven fields above and `guestCount: 1`.
-3. Submit a declined response and verify `guestCount: 0`.
-4. Confirm blank names and an unchecked confirmation cannot be submitted.
-5. Open the admin dashboard and verify the responses, counts, and printable list.
-6. Remove only your test responses through your authorized admin/console access.
+## Publish approved guests
 
-The form still creates a new document per submission; it does not deduplicate
-names. Older responses with multiple guests retain their existing counts.
+1. Open `/admin` and sign in with the existing authorized admin account.
+2. In Public Wedding Guest List, choose the list basis. Review and select only
+   names approved for public display (including verified attendance where used).
+3. Click Publish selected names. An empty selection clears the public list.
+4. Open the homepage using a signed-out session and navigate to Our Guests.
+   Check the count, alphabetical names, and label against the approved selection.
+5. If historical RSVP records are later edited or deleted, refresh the dashboard
+   and review and republish the roster. The dashboard flags published names that
+   are no longer eligible. The roster is a deliberately reviewed publication.
 
-Reference: [Firebase field validation and schemaless documents](https://firebase.google.com/docs/firestore/security/rules-fields).
+Local regression checks: `node --test tests/rsvp.test.mjs`. They use mocked
+Firestore operations and never modify the live database. The live rules and
+actual guest publication require the authorized administrator's deployment and
+review.
+
+References: [Firestore field access and validation](https://firebase.google.com/docs/firestore/security/rules-fields),
+[Rules structure and overlapping matches](https://firebase.google.com/docs/firestore/security/rules-structure).

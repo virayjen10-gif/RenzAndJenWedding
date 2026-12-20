@@ -1,155 +1,73 @@
-"use client";
+import type { Metadata } from "next";
 
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { SiteFooter } from "@/components/layout/site-footer";
+import { SiteHeader } from "@/components/layout/site-header";
+import { weddingConfig } from "@/config/wedding.config";
+import { EditorialGallery } from "@/features/gallery/components/editorial-gallery";
+import { GalleryImage } from "@/features/gallery/components/gallery-image";
+import { galleryHeroPhoto, galleryPhotos } from "@/features/gallery/config/gallery.config";
+import styles from "@/features/gallery/components/gallery.module.css";
 
-import InfiniteGallery from "@/features/gallery/components/infinite-gallery";
-
-const weddingGalleryImages = [
-  {
-    src: "/images/gallery/photo-1.jpg",
-    alt: "Renz and Jen wedding gallery photo 1",
-  },
-  {
-    src: "/images/gallery/photo-2.jpg",
-    alt: "Renz and Jen wedding gallery photo 2",
-  },
-  {
-    src: "/images/gallery/photo-3.jpg",
-    alt: "Renz and Jen wedding gallery photo 3",
-  },
-  {
-    src: "/images/gallery/photo-4.jpg",
-    alt: "Renz and Jen wedding gallery photo 4",
-  },
-  {
-    src: "/images/gallery/photo-5.jpg",
-    alt: "Renz and Jen wedding gallery photo 5",
-  },
-  {
-    src: "/images/gallery/photo-6.jpg",
-    alt: "Renz and Jen wedding gallery photo 6",
-  },
-];
+export const metadata: Metadata = {
+  title: "Wedding Gallery | Renz & Jen",
+  description: "Revisit the photographs and memories of Renz and Jen, December 10, 2026.",
+};
 
 export default function GalleryPage() {
+  const { couple, event, ceremony } = weddingConfig;
+
   return (
-    <main
-      className="
-        relative
-        min-h-screen
-        overflow-hidden
-        bg-[var(--color-warm-white)]
-      "
-    >
-      {/* Back button */}
-      <div
-        className="
-          absolute
-          left-4
-          top-4
-          z-50
-          sm:left-8
-          sm:top-8
-        "
-      >
-        <Link
-          href="/"
-          className="
-            flex
-            items-center
-            gap-2
-            border
-            border-[var(--color-antique-gold)]/40
-            bg-[var(--color-warm-white)]/90
-            px-4
-            py-3
-            text-sm
-            text-[var(--color-dark-olive)]
-            backdrop-blur
-            transition
-            hover:bg-[var(--color-dark-olive)]
-            hover:text-white
-          "
-        >
-          <ArrowLeft size={16} />
+    <>
+      <SiteHeader currentPage="/gallery" />
 
-          Back to Wedding
-        </Link>
-      </div>
+      <main className={styles.page}>
+        <section aria-labelledby="gallery-title" className={styles.hero}>
+          <GalleryImage
+            photo={galleryHeroPhoto}
+            sizes="100vw"
+            className={styles.heroImage}
+            eager
+            decorative
+          />
 
-      {/* Gallery title */}
-      <div
-        className="
-          pointer-events-none
-          absolute
-          left-1/2
-          top-8
-          z-40
-          -translate-x-1/2
-          text-center
-        "
-      >
-        <p
-          className="
-            text-xs
-            uppercase
-            tracking-[0.25em]
-            text-[var(--color-antique-gold)]
-          "
-        >
-          Renz & Jen
-        </p>
+          <div className={styles.heroContent}>
+            <p className={styles.heroDate}>
+              <time dateTime={event.dateTime.slice(0, 10)}>{event.dateLabel}</time>
+            </p>
+            <h1 id="gallery-title" className={styles.heroTitle}>
+              {couple.groomFirstName} &amp; {couple.brideFirstName}
+              <span className={styles.heroSubtitle}>Wedding Gallery</span>
+            </h1>
+          </div>
+        </section>
 
-        <h1
-          className="
-            mt-2
-            font-[family-name:var(--font-serif)]
-            text-3xl
-            text-[var(--color-dark-olive)]
-            sm:text-4xl
-          "
-        >
-          Gallery
-        </h1>
-      </div>
+        <dl className={styles.details} aria-label="Wedding information">
+          <div>
+            <dt className={styles.detailTitle}>THE COUPLE</dt>
+            <dd className={styles.detailValue}>
+              {couple.groomFullName} &amp; {couple.brideFullName}
+            </dd>
+          </div>
+          <div>
+            <dt className={styles.detailTitle}>THE DATE</dt>
+            <dd className={styles.detailValue}>
+              <time dateTime={event.dateTime.slice(0, 10)}>{event.dateLabel}</time>
+            </dd>
+          </div>
+          <div>
+            <dt className={styles.detailTitle}>THE VENUE</dt>
+            <dd className={styles.detailValue}>
+              {ceremony.venue}
+              <br />
+              Silang, Cavite
+            </dd>
+          </div>
+        </dl>
 
-      {/* Infinite canvas */}
-      <div className="h-screen w-full">
-        <InfiniteGallery
-          images={weddingGalleryImages}
-          density={5}
-          imageWidth={220}
-          imageHeight={280}
-          rounded={2}
-          dragSpeed={20}
-          driftAmount={12}
-          friction={10}
-          backgroundColor="#F8F5EE"
-        />
-      </div>
+        <EditorialGallery photos={galleryPhotos} />
+      </main>
 
-      {/* Instructions */}
-      <div
-        className="
-          pointer-events-none
-          absolute
-          bottom-6
-          left-1/2
-          z-40
-          -translate-x-1/2
-          whitespace-nowrap
-          bg-[var(--color-warm-white)]/80
-          px-4
-          py-2
-          text-xs
-          tracking-wide
-          text-[var(--color-charcoal)]/60
-          backdrop-blur
-        "
-      >
-        Drag to explore · Scroll to zoom
-      </div>
-    </main>
+      <SiteFooter />
+    </>
   );
 }

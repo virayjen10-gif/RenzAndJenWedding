@@ -3,6 +3,7 @@ import {
   deleteDoc,
   doc,
   getDocs,
+  getDocsFromServer,
   orderBy,
   query,
   type DocumentData,
@@ -60,6 +61,11 @@ function convertDocument(
         ? "declined"
         : "attending",
 
+    recordedAttendance:
+      data.attendance === "attending" || data.attendance === "declined"
+        ? data.attendance
+        : null,
+
     guestCount:
       typeof data.guestCount === "number"
         ? data.guestCount
@@ -89,7 +95,7 @@ function convertDocument(
   };
 }
 
-export async function getRsvpSubmissions(): Promise<
+export async function getRsvpSubmissions(fromServer = false): Promise<
   RsvpSubmission[]
 > {
   const database =
@@ -109,8 +115,9 @@ export async function getRsvpSubmissions(): Promise<
     orderBy("createdAt", "desc"),
   );
 
-  const snapshot =
-    await getDocs(rsvpQuery);
+  const snapshot = fromServer
+    ? await getDocsFromServer(rsvpQuery)
+    : await getDocs(rsvpQuery);
 
   return snapshot.docs.map(
     convertDocument,

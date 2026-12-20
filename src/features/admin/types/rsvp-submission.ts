@@ -13,6 +13,9 @@ export interface RsvpSubmission {
     | "attending"
     | "declined";
 
+  // Retain the actual recorded choice for public guest eligibility checks.
+  recordedAttendance: "attending" | "declined" | null;
+
   guestCount: number;
 
   guestNames: string[];

@@ -8,6 +8,8 @@ import {
   useRef,
 } from "react";
 
+import { interactiveGalleryPhotos } from "@/features/gallery/config/gallery.config";
+
 const useIsStaticRenderer = () => false;
 
 type GalleryImage = {
@@ -32,32 +34,7 @@ interface InfiniteGalleryProps {
   style?: React.CSSProperties;
 }
 
-const DEFAULT_IMAGES: GalleryImage[] = [
-  {
-    src: "/images/gallery/photo-1.jpg",
-    alt: "Wedding gallery photo 1",
-  },
-  {
-    src: "/images/gallery/photo-2.jpg",
-    alt: "Wedding gallery photo 2",
-  },
-  {
-    src: "/images/gallery/photo-3.jpg",
-    alt: "Wedding gallery photo 3",
-  },
-  {
-    src: "/images/gallery/photo-4.jpg",
-    alt: "Wedding gallery photo 4",
-  },
-  {
-    src: "/images/gallery/photo-5.jpg",
-    alt: "Wedding gallery photo 5",
-  },
-  {
-    src: "/images/gallery/photo-6.jpg",
-    alt: "Wedding gallery photo 6",
-  },
-];
+const DEFAULT_IMAGES: GalleryImage[] = interactiveGalleryPhotos;
 
 function hash3(
   cx: number,

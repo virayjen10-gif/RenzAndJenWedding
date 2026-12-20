@@ -8,6 +8,10 @@ export const navigationItems = [
     href: "#invitation",
   },
   {
+    label: "Gallery",
+    href: "/gallery",
+  },
+  {
     label: "Entourage",
     href: "#entourage",
   },
@@ -27,8 +31,8 @@ export const navigationItems = [
     label: "FAQ",
     href: "#faq",
   },
-  {
-    label: "RSVP",
-    href: "#rsvp",
-  },
 ] as const;
+
+export function navigationHref(href: string, currentPage = "/") {
+  return currentPage !== "/" && href.startsWith("#") ? `/${href}` : href;
+}

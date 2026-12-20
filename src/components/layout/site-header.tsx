@@ -1,8 +1,15 @@
+import Link from "next/link";
+
 import { DesktopNavigation } from "@/components/layout/desktop-navigation";
 import { MobileNavigation } from "@/components/layout/mobile-navigation";
 import { WeddingLogo } from "@/components/shared/wedding-logo";
+import { navigationHref } from "@/config/navigation.config";
 
-export function SiteHeader() {
+interface SiteHeaderProps {
+  currentPage?: string;
+}
+
+export function SiteHeader({ currentPage }: SiteHeaderProps) {
   return (
     <header
       className="
@@ -31,8 +38,8 @@ export function SiteHeader() {
           lg:px-8
         "
       >
-        <a
-          href="#home"
+        <Link
+          href={navigationHref("#home", currentPage)}
           aria-label="Return to the top of the wedding website"
           className="
             font-[family-name:var(--font-serif)]
@@ -43,10 +50,10 @@ export function SiteHeader() {
           "
         >
           <WeddingLogo className="h-12 w-14" sizes="56px" />
-        </a>
+        </Link>
 
-        <DesktopNavigation />
-        <MobileNavigation />
+        <DesktopNavigation currentPage={currentPage} />
+        <MobileNavigation currentPage={currentPage} />
       </div>
     </header>
   );

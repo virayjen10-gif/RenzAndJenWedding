@@ -27,11 +27,6 @@ export const faqConfig = [
       "Yes, parking is available at the venue for our guests.",
   },
   {
-    question: "When is the RSVP deadline?",
-    answer:
-      "Please submit your RSVP on or before November 15, 2026.",
-  },
-  {
     question: "Can I take photos during the ceremony?",
     answer:
       "No, photography is not allowed during the ceremony to avoid distractions and allow our official photographer to capture every special moment.",

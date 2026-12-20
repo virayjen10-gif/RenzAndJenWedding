@@ -4,4 +4,5 @@
 
 export const firestoreCollections = {
   rsvpSubmissions: "rsvpSubmissions",
+  publicWeddingGuests: "publicWeddingGuests",
 } as const;

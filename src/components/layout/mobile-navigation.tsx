@@ -1,11 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { Menu, X } from "lucide-react";
 import { useState } from "react";
 
-import { navigationItems } from "@/config/navigation.config";
+import { navigationHref, navigationItems } from "@/config/navigation.config";
 
-export function MobileNavigation() {
+export function MobileNavigation({ currentPage }: { currentPage?: string }) {
   const [isOpen, setIsOpen] = useState(false);
 
   function closeMenu() {
@@ -59,9 +60,10 @@ export function MobileNavigation() {
             className="flex flex-col"
           >
             {navigationItems.map((item) => (
-              <a
+              <Link
                 key={item.href}
-                href={item.href}
+                href={navigationHref(item.href, currentPage)}
+                aria-current={item.href === currentPage ? "page" : undefined}
                 onClick={closeMenu}
                 className="
                   border-b
@@ -74,10 +76,11 @@ export function MobileNavigation() {
                   text-white/85
                   last:border-b-0
                   hover:text-[var(--color-soft-gold)]
+                  aria-[current=page]:text-[var(--color-soft-gold)]
                 "
               >
                 {item.label}
-              </a>
+              </Link>
             ))}
           </nav>
         </div>

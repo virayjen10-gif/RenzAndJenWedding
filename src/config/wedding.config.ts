@@ -17,8 +17,6 @@ export const weddingConfig = {
     timeLabel: "4:00 PM",
     timezone: "Asia/Manila",
     timezoneLabel: "Philippine Standard Time",
-    rsvpDeadline: "2026-11-15T23:59:59+08:00",
-    rsvpDeadlineLabel: "November 15, 2026",
   },
 
   ceremony: {
